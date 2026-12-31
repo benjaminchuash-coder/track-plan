@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 
 // Opens the Track & Plan page from GitHub Pages. Everything the tester enters stays in this app's storage on the phone.
 public class MainActivity extends Activity {
-    static final String URL = "https://benjaminchuash-coder.github.io/Track-plan/";
+    static final String URL = "https://benjaminchuash-coder.github.io/track-plan/";
     static final int SAVE = 1, OPEN = 2;
     static final String OFFLINE = "<html><body style='font:18px sans-serif;padding:24px'><h2>No connection</h2>"
         + "<p>Connect to the internet once to set up Track &amp; Plan. After that it also works offline.</p>"
