@@ -1,0 +1,31 @@
+name: Android test app
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk TrackPlan-test.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Android test app ${{ github.run_number }}
+          files: TrackPlan-test.apk
+          make_latest: true
+          body: |
+            Test version of Track & Plan for Android. It opens the latest app page, so changes arrive without reinstalling.
+            Data stays on the phone. Install: download TrackPlan-test.apk, open it, and allow installing from this source.

@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+def run = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+android {
+    namespace 'sg.trackplan.test'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'sg.trackplan.test'
+        minSdk 24
+        targetSdk 34
+        versionCode run
+        versionName "0.1.$run"
+    }
+    // Test key, kept in the repo so every build can update the last one in place. Not for a store release.
+    signingConfigs {
+        test { storeFile file('../tp-test.keystore'); storePassword 'trackplan-test'; keyAlias 'tp'; keyPassword 'trackplan-test' }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.test } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
