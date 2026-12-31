@@ -2,8 +2,8 @@
 
 A free personal finance tracker and retirement planner, built around Singapore rules (CPF, HDB, IRAS).
 
-- **Use it in a browser:** https://benjaminchuash-coder.github.io/track-plan/
-- **Android test app:** https://github.com/benjaminchuash-coder/track-plan/releases/latest/download/TrackPlan-test.apk
+- **Use it in a browser:** https://benjaminchuash-coder.github.io/Track-plan/
+- **Android test app:** https://github.com/benjaminchuash-coder/Track-plan/releases/latest/download/TrackPlan-test.apk
 
 Your data stays on your own device: no account, no cloud. Save a backup in Settings.
 
