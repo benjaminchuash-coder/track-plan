@@ -759,7 +759,7 @@ function repairCats(o){const c=o.cfg,map={};for(const t of['out','in']){const ke
  for(const b of Object.keys(c.budgets)){const m=map['out|'+b];if(m){c.budgets[m]=c.budgets[b];delete c.budgets[b]}}for(const r of c.recur){const m=map[(r.t==='in'?'in':'out')+'|'+r.c];if(m)r.c=m}return o}
 
 const ymNow=()=>{const d=sgNow();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')},ymAdd=(ym,k)=>md(mi(ym)+k),ymName=ym=>nice(ym);
-function saveTxLocal(){try{localStorage.setItem(TXK,JSON.stringify(TX))}catch{txMsg='This browser is out of room for transactions. They are still saved to your Claude account if you are signed in.'}}
+function saveTxLocal(){try{localStorage.setItem(TXK,JSON.stringify(TX))}catch{txMsg='This browser is out of room for transactions. '+(txCloud?'They are still saved to your Claude account.':'Save a backup and delete old months you no longer need.')}}
 function txChanged(months,cfg){for(const k of months)txDirty.add(k);if(cfg)txDirty.add('cfg');saveTxLocal();clearTimeout(txT);txT=setTimeout(pushTx,1500)}
 async function pushTx(){if(!txCloud||!txReady||txBusy)return;txBusy=true;try{while(txDirty.size){const k=txDirty.values().next().value;txDirty.delete(k);const ref=txCloud.doc(PDOC+(k==='cfg'?'spendcfg':'tx-'+k));
   try{if(k!=='cfg'&&!(TX.m[k]||[]).length)await ref.delete();else await ref.set(k==='cfg'?{v:1,cfg:TX.cfg}:{v:1,rows:TX.m[k]})}
@@ -830,7 +830,7 @@ async function startImport(f){imp={st:'busy',msg:'Reading '+f.name+'…'};track(
  try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const r=await readPdf(f);imp={st:'map',name:f.name,raw:r.rows,map:{date:0,desc:1,amt:2,sign:'neg'},pdf:true}}
   else{const all=await readSheet(f),hi=headerRow(all),h=(all[hi]||[]).map(x=>String(x??'').trim()),sig=h.join('|').toLowerCase(),saved=TX.cfg.maps[sig];imp={st:'map',name:f.name,head:h,raw:all.slice(hi+1),sig,map:saved?{...saved}:autoMap(h),known:!!saved}}
   prepImport()}
- catch(e){imp={st:'err',msg:e?.code==='nosample'?'Reading PDF statements needs Claude, which is not available here. Download the statement as CSV or Excel from your bank instead.':e?.code==='not_granted'?'Reading the PDF needs your permission to use Claude. Try again and allow it, or use a CSV or Excel file.':e?.code==='rate_limited'?'Claude is busy or you have reached a usage limit. Try again later.':e?.message==='load'?'The file reader could not load. Check your connection and try again.':'That file could not be read. Try a CSV or Excel file.'}}
+ catch(e){imp={st:'err',msg:e?.code==='nosample'?'PDF statements cannot be read here. Download the statement as CSV or Excel from your bank instead.':e?.code==='not_granted'?'Reading the PDF needs your permission to use Claude. Try again and allow it, or use a CSV or Excel file.':e?.code==='rate_limited'?'Claude is busy or you have reached a usage limit. Try again later.':e?.message==='load'?'The file reader could not load. Check your connection and try again.':'That file could not be read. Try a CSV or Excel file.'}}
  track()}
 function prepImport(){const l=withIds(rowsFrom(imp.raw,imp.map)),have=new Set(Object.values(TX.m).flat().map(x=>x.i));let was=[];try{oldDates=true;was=withIds(rowsFrom(imp.raw,imp.map))}finally{oldDates=false}
  // a repeating entry the app already added is the same payment as the one in the file
@@ -896,7 +896,7 @@ function monthNav(lbl){return`<div class="mnav"><button data-a="txm" data-v="-1"
 function transPage(){const el=$('trans');if(!txMonth)txMonth=ymNow();const L=TX.m[txMonth]||[],U=upcoming(txMonth),inc=incomeIn(L),sp=spentIn(L),days={};for(const x of[...U,...L])(days[x.d]||=[]).push(x);const uo=spentIn(U),ui=incomeIn(U);
  const wd=d=>new Date(d+'T12:00').toLocaleDateString('en-SG',{weekday:'short'});
  el.innerHTML=`<div class="card tk"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${monthNav(ymName(txMonth))}</div>
- <div class="tsum"><div><span>Income</span><b class="in">${sgd(inc)}</b></div><div><span>Expenses</span><b class="out">${sgd(sp)}</b></div><div><span>Total</span><b>${sgd(inc-sp)}</b></div></div>${U.length?`<p class="mute sm" style="margin-top:8px;text-align:center">🔁 Still to come this month: ${[ui?sgd(ui)+' income':'',uo?sgd(uo)+' expenses':''].filter(Boolean).join(', ')||U.length+' transfer'+(U.length>1?'s':'')}</p>`:''}
+ <div class="tsum"><div><span>Income</span><b class="in">${sgd(inc+ui)}</b></div><div><span>Expenses</span><b class="out">${sgd(sp+uo)}</b></div><div><span>Net</span><b class="${inc+ui-sp-uo<0?'out':''}">${sgd(inc+ui-sp-uo)}</b></div></div>${U.length?`<p class="mute sm" style="margin-top:8px;text-align:center">🔁 Includes still to come: ${[ui?sgd(ui)+' income':'',uo?sgd(uo)+' expenses':''].filter(Boolean).join(', ')||U.length+' transfer'+(U.length>1?'s':'')}</p>`:''}
  ${imp?impHtml():''}${txMsg?`<p class="sm" style="margin-top:10px;font-weight:600" role="status">${esc(txMsg)}${undoTx?' <button class="link" data-a="txundo">Undo</button>':''}</p>`:''}</div>
  ${Object.keys(days).sort().reverse().map(d=>{const l=days[d],lr=l.filter(x=>!x.up),di=incomeIn(lr),ds=spentIn(lr);return`<div class="card tk day"><div class="dayh"><b>${+d.slice(8)}</b><span class="dw">${wd(d)}</span><span class="mute sm">${esc(ymName(d.slice(0,7)))}</span><span class="in">${di?sgd(di):''}</span><span class="out">${ds?sgd(ds):''}</span></div>${l.map(txRow).join('')}</div>`}).join('')||`<div class="card tk"><p class="mute">Nothing in ${esc(ymName(txMonth))} yet. Tap <b>+</b> to add an entry, scan a receipt or import a file.</p></div>`}`}
 function txRow(x){const k=kindOf(x),nm=k==='move'?'Transfer':x.c,ev=x.rid?everyTxt(x.rid):'',sub=[x.up?'Upcoming':'',x.g==='skip'?'Unusual':GRPN[x.g]||'',x.n,k==='move'?(acctName(x.acct)||'')+(x.to?' → '+acctName(x.to):''):acctName(x.acct),k==='move'&&!x.to?'not counted':''].filter(Boolean).join(' · ');
@@ -948,7 +948,7 @@ function sheetRender(){const el=$('sheet');if(!el)return;const sy=el.querySelect
  <label class="chk" style="margin-top:16px"><input type="checkbox" id="sh-rp" ${sh.rp?'checked':''}>Repeats</label>${sh.rp?`<div class="grid" style="margin-top:8px"><label>How often<select id="sh-rep">${[['month','Every month'],['week','Every week'],['year','Every year']].map(([v,n])=>`<option value="${v}" ${(sh.rep||'month')===v?'selected':''}>${n}</option>`).join('')}</select></label><label>${sh.rule?'Changes start':'Starting'}<input type="date" id="sh-rs" value="${esc(sh.rs||sh.d)}"></label></div><p class="hint">${sh.rule?'Entries before this date keep the old amount. Pick a later date, e.g. when a new tax bill starts, and the change applies from then.':sh.rid?'Changes here apply to the entries still to come.':'Entries are added on each date from the start. Months that already have the same entry are skipped, and past dates do not change your balances.'}</p>`:''}
  ${sh.t==='out'?`<label class="chk" style="margin-top:14px"><input type="checkbox" id="sh-g" ${sh.g==='skip'?'checked':''}>Unusual, leave out of averages</label><p class="hint">For a one-time cost, like a hospital bill, so it does not make a normal month look dearer. It still counts in its own month.</p>`:''}
  ${sh.mode==='edit'&&sh.src==='imp'?'<p class="hint">Imported entry: changing it does not change account balances.</p>':''}`;
- el.innerHTML=`<div class="shbox" role="dialog" aria-modal="true" aria-labelledby="shh"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="shh">${sh.mode==='edit'?'Edit entry':sh.rule?'Edit repeating entry':sh.rp&&sh.more?'New repeating entry':'New entry'}</h2><span class="row" style="gap:14px;align-items:center">${sh.mode==='new'?`<label class="link sm" style="position:relative;cursor:pointer">📷 Scan<input type="file" id="rcfile" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="link sm" style="position:relative;cursor:pointer">Import<input type="file" id="txfile" accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf" style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}<button class="link" data-a="txclose">Close</button></span></div>
+ el.innerHTML=`<div class="shbox" role="dialog" aria-modal="true" aria-labelledby="shh"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="shh">${sh.mode==='edit'?'Edit entry':sh.rule?'Edit repeating entry':sh.rp&&sh.more?'New repeating entry':'New entry'}</h2><span class="row" style="gap:14px;align-items:center">${sh.mode==='new'?`<label class="link sm" style="position:relative;cursor:pointer">📷 Scan<input type="file" id="rcfile" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="link sm" style="position:relative;cursor:pointer">Import<input type="file" id="txfile" accept="${SMP?'.csv,.xlsx,.xls,.pdf,text/csv,application/pdf':'.csv,.xlsx,.xls,text/csv'}" style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}<button class="link" data-a="txclose">Close</button></span></div>
  <div class="seg" style="margin-top:10px" role="tablist">${[['in','Income'],['out','Expense'],['move','Transfer']].map(([k,n])=>`<button role="tab" data-a="txsht" data-v="${k}" aria-selected="${sh.t===k}" class="${sh.t===k?'on':''}">${n}</button>`).join('')}</div>
  ${sh.busy?`<p class="sm" style="margin-top:12px">${esc(sh.busy)}</p>`:''}${sh.note?`<p class="sm" style="margin-top:10px;color:var(--bad);font-weight:600">${esc(sh.note)}</p>`:''}
  <label class="amtq" style="margin-top:14px;display:block"><span class="mute sm">Amount</span><input type="text" class="n" inputmode="decimal" enterkeyhint="done" id="sh-a" value="${sh.a===''?'':fmt(sh.a)}" placeholder="0.00" autocomplete="off"></label>
@@ -1227,7 +1227,7 @@ const plName=id=>PL.find(p=>p.id===id)?.name||(id?'Profile':'Me'),plSave=async()
 function profUI(){const el=$('profcard'),cur=plName(PROF);if(el)el.innerHTML=`<h2>Profile</h2><p class="mute sm" style="margin-top:4px">Each profile keeps its own entries, categories, repeats, cash and plans.</p>
  <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap;align-items:end"><label style="flex:1 1 180px">Open profile<select id="prof-pick">${PL.map(p=>`<option value="${esc(p.id)}" ${p.id===PROF?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label style="flex:1 1 180px">Name of this profile<input type="text" id="prof-name" maxlength="30" value="${esc(cur)}"></label></div>
  ${plNew?`<div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap;align-items:end"><label style="flex:1 1 180px">New profile's name<input type="text" id="prof-new" maxlength="30" placeholder="e.g. Partner"></label><button class="main" data-a="pfadd">Create and open</button><button data-a="pfnewx">Cancel</button></div>`:''}
- ${plDel?`<div class="pdel"><p class="sm"><b>Delete ${esc(cur)}?</b> Its entries, categories, repeats, cash and plans are removed from your Claude account and this device. This cannot be undone.</p><label style="margin-top:8px">Type <b>${esc(cur)}</b> to confirm<input type="text" id="prof-delname" maxlength="30" autocomplete="off"></label><div class="row" style="gap:10px;margin-top:10px"><button class="danger" data-a="pfdelgo" ${plBusy?'disabled':''}>${plBusy?'Deleting…':'Delete profile'}</button><button data-a="pfdelx">Cancel</button></div></div>`:''}
+ ${plDel?`<div class="pdel"><p class="sm"><b>Delete ${esc(cur)}?</b> Its entries, categories, repeats, cash and plans are removed from ${plDb?'your Claude account and ':''}this device. This cannot be undone.</p><label style="margin-top:8px">Type <b>${esc(cur)}</b> to confirm<input type="text" id="prof-delname" maxlength="30" autocomplete="off"></label><div class="row" style="gap:10px;margin-top:10px"><button class="danger" data-a="pfdelgo" ${plBusy?'disabled':''}>${plBusy?'Deleting…':'Delete profile'}</button><button data-a="pfdelx">Cancel</button></div></div>`:''}
  ${plNew||plDel?'':`<div class="row" style="gap:18px;margin-top:12px;flex-wrap:wrap"><button class="link" data-a="pfnew">+ New profile</button><button class="link" data-a="pfdel" style="color:var(--bad)">Delete this profile</button></div>`}
  ${plMsg?`<p class="sm" role="alert" style="margin-top:8px;color:var(--bad);font-weight:600">${esc(plMsg)}</p>`:''}`;
  const b=$('profbar');if(b){b.hidden=PL.length<2;b.innerHTML=`Profile: <b>${esc(cur)}</b> · <a href="#details">Switch</a>`}
@@ -1610,18 +1610,40 @@ window.__dbg=()=>({P,me,sim,scBuild,mi,decades,setV:v=>{SCV=v},hl:()=>hist.lengt
 // There, data stays on the device. Backups hold both the plan and Track entries, so a tester can move phones or reinstall.
 const TPAPP=/TrackPlanAndroid/.test(navigator.userAgent),TPWEB=/github\.io$/.test(location.hostname);
 const bkName=()=>'track-plan-backup-'+new Date().toISOString().slice(0,10)+'.json';
-const bkJson=()=>JSON.stringify({app:'track-plan',v:2,at:new Date().toISOString(),plan:S,tx:typeof TX==='object'?TX:null},null,1);
-async function bkSave(){const name=bkName(),data=bkJson();
+// A backup holds every profile (v3). The open one comes from memory; the others from the Claude account if signed in, else this device.
+const bkPlK=id=>'retirement-planner-v1'+(id?'-'+id:''),bkTxK=id=>'retirement-planner-tx'+(id?'-'+id:''),bkDoc=id=>id?id+'--':'',bkOwn=/^(plan|spendcfg|tx-\d{4}-\d\d)$/;
+const bkLocal=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+async function bkOther(id){let plan=null,tx=null;
+ if(plDb&&plUid){try{const s=await plDb.collection('data/users/'+plUid).get(),pre=bkDoc(id);tx={cfg:null,m:{}};
+  for(const d of s.docs){const n=pre?(d.id.startsWith(pre)?d.id.slice(pre.length):''):d.id;if(!bkOwn.test(n))continue;const v=d.data()||{};
+   if(n==='plan'&&typeof v.json==='string')plan=JSON.parse(v.json);else if(n==='spendcfg')tx.cfg=v.cfg;else if(Array.isArray(v.rows))tx.m[n.slice(3)]=v.rows}
+  if(!tx.cfg&&!Object.keys(tx.m).length)tx=null}catch{plan=null;tx=null}}
+ return{plan:plan||bkLocal(bkPlK(id)),tx:tx||bkLocal(bkTxK(id))}}
+async function bkJson(){const profiles=[];for(const p of(PL.length?PL:[{id:PROF,name:'Me'}])){const o=p.id===PROF?{plan:S,tx:typeof TX==='object'?TX:null}:await bkOther(p.id);if(o.plan)profiles.push({id:p.id,name:p.name,...o})}
+ return JSON.stringify({app:'track-plan',v:3,at:new Date().toISOString(),cur:PROF,profiles},null,1)}
+async function bkSave(){const name=bkName(),data=await bkJson();
  if(window.TPAndroid?.saveFile){window.tpSaved=ok=>say(ok?'Backup saved.':'The backup was not saved.');window.TPAndroid.saveFile(name,data);return}
  if(hot){await hot.save({filename:name,data});say('Backup saved.');return}
  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);say('Backup saved to your downloads.')}
-// Old backups were the plan alone. New ones also bring back Track; this device's Track entries are kept aside once, in case.
-function bkRestore(text){const o=JSON.parse(text);
- if(o&&o.app==='track-plan'&&o.plan){const s=norm(o.plan);let t=null;if(o.tx&&typeof normTx==='function')t=normTx(o.tx);
-  keep();S=s;S.setup=true;S.wz.on=false;
-  if(t){try{localStorage.setItem(TXK+'-before-restore',JSON.stringify(TX))}catch{}const ks=new Set([...Object.keys(TX.m||{}),...Object.keys(t.m||{})]);TX=t;txChanged([...ks],true)}
-  draw();if(typeof track==='function')track();return t?'Backup restored: your plan and your Track entries.':'Backup restored.'}
- const s=norm(o);keep();S=s;S.setup=true;S.wz.on=false;draw();return 'Backup restored.'}
+// put a profile that is not open: this device, and the Claude account when signed in (replacing that profile's saved months)
+async function bkPut(p){const at=Date.now();try{localStorage.setItem(bkPlK(p.id),JSON.stringify(p.plan));localStorage.setItem(bkPlK(p.id)+'-at',String(at));if(p.tx)localStorage.setItem(bkTxK(p.id),JSON.stringify(p.tx))}catch{}
+ if(!(plDb&&plUid))return;const col=plDb.collection('data/users/'+plUid),pre=bkDoc(p.id);await col.doc(pre+'plan').set({v:1,at,json:JSON.stringify(p.plan)});if(!p.tx)return;
+ const s=await col.get();for(const d of s.docs){const n=pre?(d.id.startsWith(pre)?d.id.slice(pre.length):''):d.id;if(/^tx-\d{4}-\d\d$/.test(n)&&!(p.tx.m[n.slice(3)]||[]).length)await col.doc(d.id).delete()}
+ for(const k in p.tx.m)if(p.tx.m[k].length)await col.doc(pre+'tx-'+k).set({v:1,rows:p.tx.m[k]});await col.doc(pre+'spendcfg').set({v:1,cfg:p.tx.cfg})}
+function bkHere(plan,tx){keep();S=plan;S.setup=true;S.wz.on=false;
+ if(tx){try{localStorage.setItem(TXK+'-before-restore',JSON.stringify(TX))}catch{}const ks=new Set([...Object.keys(TX.m||{}),...Object.keys(tx.m||{})]);TX=tx;txChanged([...ks],true)}
+ draw();if(typeof track==='function')track()}
+// Old backups were the plan alone (v1) or one profile (v2); they restore into the open profile.
+async function bkRestore(text){const o=JSON.parse(text);
+ if(o&&o.app==='track-plan'&&Array.isArray(o.profiles)){
+  const list=o.profiles.filter(p=>p&&p.plan).map(p=>({id:typeof p.id==='string'?p.id.slice(0,40):'',name:String(p.name||'Profile').slice(0,30),plan:norm(p.plan),tx:p.tx&&typeof normTx==='function'?normTx(p.tx):null}));
+  if(!list.length)throw Error('empty');const here=list.find(p=>p.id===PROF);
+  for(const p of list)if(p!==here)await bkPut(p);
+  for(const p of list){const q=PL.find(z=>z.id===p.id);if(q)q.name=p.name;else PL.push({id:p.id,name:p.name})}await plSave();if(typeof profUI==='function')profUI();
+  if(here)bkHere(here.plan,here.tx);
+  const names=list.map(p=>p.name).join(', ');return list.length>1?`Backup restored: ${list.length} profiles (${names}).`+(here?'':' Open one in Profile above.'):here?'Backup restored: your plan and your Track entries.':`Backup restored: ${names}. Open it in Profile above.`}
+ if(o&&o.app==='track-plan'&&o.plan){const s=norm(o.plan);bkHere(s,o.tx&&typeof normTx==='function'?normTx(o.tx):null);return o.tx?'Backup restored: your plan and your Track entries.':'Backup restored.'}
+ bkHere(norm(o),null);return 'Backup restored.'}
 function tpDisc(){if(!TPAPP)return;try{if(localStorage.getItem('tp-disc-1'))return}catch{}
  const d=document.createElement('div');d.id='tpdisc';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','tpdh');
  d.innerHTML=`<div class="tpd"><h2 id="tpdh">Before you start</h2><ul><li><b>Estimates only.</b> This is not financial advice. Check big decisions with a licensed adviser.</li><li><b>Singapore rules</b> (CPF, HDB, IRAS) as checked in December 2026. They change.</li><li><b>Your data stays on this phone.</b> No account, no cloud. Uninstalling the app or clearing its data erases it, so save a backup in Settings.</li><li>This is a <b>test version</b>. Tell the person who shared it if something looks wrong.</li></ul><button class="main" id="tpdok">I understand</button></div>`;
@@ -1659,8 +1681,8 @@ on('sname',e=>{keep();P().name=e.target.value.trim()||'My plan';draw()},'change'
 on('real',()=>{S.nom=false;draw()});on('nom',()=>{S.nom=true;draw()});
 on('addp',()=>{keep();P().people.push(person({name:'Person '+(P().people.length+1)}));draw()});on('adda',()=>{keep();P().accounts.push(account({who:me().id}));draw()});
 on('blank',()=>{keep();begin(true);draw()});on('demo',()=>{keep();S=sample();S.setup=true;draw();say('Sample loaded. Undo brings your plan back.')});
-on('clip',()=>navigator.clipboard.writeText(bkJson()).then(()=>say('Backup copied. Paste it into a text file ending in .json to restore it later.'),()=>say('The browser blocked copying.')));
-on('file',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{say(bkRestore(await f.text()))}catch{say('That file is not a backup from this planner, so nothing was changed.')}},'change');
+on('clip',()=>bkJson().then(j=>navigator.clipboard.writeText(j)).then(()=>say('Backup copied. Paste it into a text file ending in .json to restore it later.'),()=>say('The browser blocked copying.')));
+on('file',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{say(await bkRestore(await f.text()))}catch{say('That file is not a backup from this planner, so nothing was changed.')}},'change');
 on('save',async()=>{try{await bkSave()}catch{say('The backup was not saved. You can use Copy backup instead.')}});
 function start(d){let s=d&&d.S;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}try{const ls=localStorage.getItem(KEY);bootAt=localAt=ls?Math.max(1,+localStorage.getItem(KEY+'-at')||1):0}catch{}try{S=norm(s)}catch{S=sample()}if(!S.setup&&!S.wz.on)S.wz={on:true,step:'welcome',single:false,need:[]};draw();route();const ro=new ResizeObserver(charts);ro.observe(document.querySelector('main'));window.claude?.hot?.snapshot?.(()=>({S}));
  window.claude?.use?.('downloads').then(x=>{if(x){hot=x;$('save').hidden=false}}).catch(()=>{});sync().catch(()=>where('off'));window.claude?.use?.('sample').then(x=>{SMP=x;if(x&&W())draw()}).catch(()=>{});initTx().catch(()=>{txReady=true;track()})}
